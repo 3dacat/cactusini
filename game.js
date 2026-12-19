@@ -49,7 +49,8 @@ const keys = new Set();
 const ASSET_PATHS = {
   pistol: "./1gan.png",
   auto: "./2gan.png",
-  autos: "./autos.png", // Новая текстура автомата
+  autos: "./autos.png", // Текстура автомата
+  duals: "./duals.png", // Текстура двойных пистолетов
   grenadeLauncher: "./3gan.png",
   rifle: "./4gan.png",
   ak: "./5gan.png",
@@ -77,10 +78,11 @@ for (const [key, src] of Object.entries(ASSET_PATHS)) {
 
 const WEAPONS = [
   { id: "pistol", slot: 1, name: "Пистолет", imageKey: "pistol", kind: "hitscan", damage: 34, spread: 0.01, aimCone: 0.08, range: 10, cooldown: 0.4, automatic: false, color: "#cbd5e1", glow: "#f8fafc", dropScale: 0.62, viewScale: 0.62, magSize: 12, reloadTime: 1.2 },
-  { id: "auto", slot: 2, name: "Автомат", imageKey: "autos", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.95, magSize: 20, reloadTime: 1.8 }, // Обновлено: текстура autos.png и увеличен viewScale
+  { id: "auto", slot: 2, name: "Автомат", imageKey: "autos", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.95, magSize: 20, reloadTime: 1.8 },
   { id: "rifle", slot: 3, name: "Винтовка", imageKey: "rifle", kind: "hitscan", damage: 120, spread: 0.004, aimCone: 0.035, range: 16, cooldown: 0.6, automatic: false, color: "#d8b4fe", glow: "#f3e8ff", dropScale: 0.76, viewScale: 0.9, magSize: 5, reloadTime: 2.0 },
   { id: "ak", slot: 4, name: "АК", imageKey: "ak", kind: "hitscan", damage: 24, spread: 0.02, aimCone: 0.085, range: 12, cooldown: 0.11, automatic: true, color: "#f59e0b", glow: "#fde68a", dropScale: 0.8, viewScale: 0.88, magSize: 25, reloadTime: 1.5 },
   { id: "grenadeLauncher", slot: 5, name: "Гранатомёт", imageKey: "grenadeLauncher", kind: "grenade", damage: 999, splashRadius: 2.5, baseSplashRadius: 2.5, cooldown: 1.5, baseCooldown: 1.5, automatic: false, projectileSpeed: 5.2, projectileLife: 1.1, color: "#f97316", glow: "#fdba74", dropScale: 0.82, viewScale: 0.94, magSize: 1, reloadTime: 2.5 },
+  { id: "duals", slot: 6, name: "Двойные пистолеты", imageKey: "duals", kind: "hitscan", damage: 28, spread: 0.02, aimCone: 0.09, range: 11, cooldown: 0.25, automatic: false, color: "#94a3b8", glow: "#e2e8f0", dropScale: 0.7, viewScale: 0.75, magSize: 24, reloadTime: 1.4 }, // Новое оружие
 ];
 
 const GRENADE_WEAPON_INDEX = WEAPONS.findIndex((weapon) => weapon.id === "grenadeLauncher");
@@ -772,7 +774,7 @@ function drawGrenade(s) { const bomb=assets.bomb; const drawn=drawImageSprite(bo
 function drawExplosion(s) { const alpha=clamp(1-s.explosion.age/s.explosion.life,0,1); ctx.globalAlpha=alpha*0.7; ctx.strokeStyle=s.explosion.color; ctx.lineWidth=Math.max(2,s.size*0.08); ctx.beginPath(); ctx.arc(s.x, s.y, s.size*0.4,0,TAU); ctx.stroke(); ctx.globalAlpha=1.0; }
 function drawParticle(s) { ctx.fillStyle=s.particle.color; ctx.beginPath(); ctx.arc(s.x, s.y-s.particle.z*60, Math.max(1.5,s.size*0.06),0,TAU); ctx.fill(); }
 
-// --- ИЗМЕНЕНИЕ: Функция отрисовки оружия с индивидуальным смещением для автомата ---
+// --- Функция отрисовки оружия с индивидуальным смещением для автомата ---
 function drawWeapon() {
   const w = getCurrentWeapon();
   const img = assets[w.imageKey];
