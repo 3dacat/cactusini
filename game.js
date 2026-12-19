@@ -1,12 +1,11 @@
 const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d", { alpha: false }); // Оптимизация: отключаем альфа-канал фона
+const ctx = canvas.getContext("2d", { alpha: false });
 const overlay = document.getElementById("overlay");
 const startButton = document.getElementById("startButton");
 const devConsole = document.getElementById("devConsole");
 const devConsoleInput = document.getElementById("devConsoleInput");
 const devConsoleHint = document.getElementById("devConsoleHint");
 
-// Аудио эффекты
 const sfxShot = document.getElementById("sfx-shot");
 const sfxReload = document.getElementById("sfx-reload");
 
@@ -22,7 +21,7 @@ const SPRINT_SPEED = 4.1;
 const ROT_SPEED = 2.6;
 const ENEMY_PROJECTILE_SPEED = 4.6;
 const TAU = Math.PI * 2;
-const MAX_PARTICLES = 150; // Лимит частиц для производительности
+const MAX_PARTICLES = 150;
 
 const map = [
   "################",
@@ -49,8 +48,8 @@ const keys = new Set();
 const ASSET_PATHS = {
   pistol: "./1gan.png",
   auto: "./2gan.png",
-  autos: "./autos.png", // Текстура автомата
-  duals: "./duals.png", // Текстура двойных пистолетов
+  autos: "./autos.png",
+  duals: "./duals.png",
   grenadeLauncher: "./3gan.png",
   rifle: "./4gan.png",
   ak: "./5gan.png",
@@ -82,8 +81,153 @@ const WEAPONS = [
   { id: "rifle", slot: 3, name: "Винтовка", imageKey: "rifle", kind: "hitscan", damage: 120, spread: 0.004, aimCone: 0.035, range: 16, cooldown: 0.6, automatic: false, color: "#d8b4fe", glow: "#f3e8ff", dropScale: 0.76, viewScale: 0.9, magSize: 5, reloadTime: 2.0 },
   { id: "ak", slot: 4, name: "АК", imageKey: "ak", kind: "hitscan", damage: 24, spread: 0.02, aimCone: 0.085, range: 12, cooldown: 0.11, automatic: true, color: "#f59e0b", glow: "#fde68a", dropScale: 0.8, viewScale: 0.88, magSize: 25, reloadTime: 1.5 },
   { id: "grenadeLauncher", slot: 5, name: "Гранатомёт", imageKey: "grenadeLauncher", kind: "grenade", damage: 999, splashRadius: 2.5, baseSplashRadius: 2.5, cooldown: 1.5, baseCooldown: 1.5, automatic: false, projectileSpeed: 5.2, projectileLife: 1.1, color: "#f97316", glow: "#fdba74", dropScale: 0.82, viewScale: 0.94, magSize: 1, reloadTime: 2.5 },
-  { id: "duals", slot: 6, name: "Двойные пистолеты", imageKey: "duals", kind: "hitscan", damage: 28, spread: 0.02, aimCone: 0.09, range: 11, cooldown: 0.25, automatic: false, color: "#94a3b8", glow: "#e2e8f0", dropScale: 0.7, viewScale: 0.75, magSize: 24, reloadTime: 1.4 }, // Новое оружие
+  { id: "duals", slot: 6, name: "Двойные пистолеты", imageKey: "duals", kind: "hitscan", damage: 28, spread: 0.02, aimCone: 0.09, range: 11, cooldown: 0.25, automatic: false, color: "#94a3b8", glow: "#e2e8f0", dropScale: 0.7, viewScale: 0.75, magSize: 24, reloadTime: 1.4 },
 ];
+
+// --- НОВОЕ: Базовые значения оружия (для сброса прогресса) ---
+const BASE_WEAPONS = WEAPONS.map(w => ({ ...w }));
+
+// --- НОВОЕ: Уровни прокачки ---
+const UPGRADE_TIERS = [
+  { threshold: 500,  bonus: 10, label: "+10 патронов" },
+  { threshold: 1000, bonus: 12, label: "+12 патронов" },
+  { threshold: 2000, bonus: 20, label: "+20 патронов" },
+  { threshold: 3000, bonus: 10, label: "+10 патронов" },
+  { threshold: 5000, bonus: 25, label: "+25 патронов" },
+];
+
+// --- НОВОЕ: Прогресс игрока ---
+let totalKills = 0;
+let appliedUpgrades = [];
+
+function loadProgress() {
+  totalKills = parseInt(localStorage.getItem('neonTotalKills')) || 0;
+  try {
+    appliedUpgrades = JSON.parse(localStorage.getItem('neonUpgrades')) || [];
+  } catch (e) {
+    appliedUpgrades = [];
+  }
+}
+
+function saveProgress() {
+  localStorage.setItem('neonTotalKills', totalKills.toString());
+  localStorage.setItem('neonUpgrades', JSON.stringify(appliedUpgrades));
+}
+
+// Применяет все сохраненные улучшения к WEAPONS
+function applyAllUpgrades() {
+  for (let i = 0; i < WEAPONS.length; i++) {
+    WEAPONS[i].magSize = BASE_WEAPONS[i].magSize;
+  }
+  for (const upgrade of appliedUpgrades) {
+    if (WEAPONS[upgrade.weaponIndex]) {
+      WEAPONS[upgrade.weaponIndex].magSize += UPGRADE_TIERS[upgrade.tierIndex].bonus;
+    }
+  }
+}
+
+// Применяет одно улучшение
+function applyUpgrade(tierIndex, weaponIndex) {
+  const tier = UPGRADE_TIERS[tierIndex];
+  if (totalKills < tier.threshold) return false;
+  if (appliedUpgrades.some(u => u.tierIndex === tierIndex)) return false;
+  if (weaponIndex < 0 || weaponIndex >= WEAPONS.length) return false;
+  if (WEAPONS[weaponIndex].kind === 'grenade') return false;
+  
+  appliedUpgrades.push({ tierIndex, weaponIndex });
+  WEAPONS[weaponIndex].magSize += tier.bonus;
+  saveProgress();
+  return true;
+}
+
+function resetProgress() {
+  totalKills = 0;
+  appliedUpgrades = [];
+  localStorage.removeItem('neonTotalKills');
+  localStorage.removeItem('neonUpgrades');
+  applyAllUpgrades();
+  updateUpgradesUI();
+}
+
+// --- НОВОЕ: Обновление UI прокачки ---
+function updateUpgradesUI() {
+  const list = document.getElementById('upgradesList');
+  const killsDisplay = document.getElementById('totalKillsDisplay');
+  if (!list || !killsDisplay) return;
+  
+  killsDisplay.textContent = totalKills;
+  list.innerHTML = '';
+  
+  for (let i = 0; i < UPGRADE_TIERS.length; i++) {
+    const tier = UPGRADE_TIERS[i];
+    const applied = appliedUpgrades.find(u => u.tierIndex === i);
+    
+    const row = document.createElement('div');
+    row.style.cssText = 'margin: 8px 0; padding: 10px; background: rgba(8,15,30,0.5); border: 1px solid rgba(125,211,252,0.2); border-radius: 4px;';
+    
+    const label = document.createElement('div');
+    label.style.cssText = 'color: #7dd3fc; font-weight: 600; font-size: 13px; margin-bottom: 6px;';
+    label.textContent = `${tier.threshold} убийств → ${tier.label}`;
+    row.appendChild(label);
+    
+    if (applied) {
+      const status = document.createElement('div');
+      status.style.cssText = 'color: #4ade80; font-size: 12px; font-weight: 600;';
+      status.textContent = `✓ Применено к: ${WEAPONS[applied.weaponIndex].name} (магазин: ${WEAPONS[applied.weaponIndex].magSize})`;
+      row.appendChild(status);
+    } else if (totalKills >= tier.threshold) {
+      const hint = document.createElement('div');
+      hint.style.cssText = 'color: #fde047; font-size: 11px; margin-bottom: 6px;';
+      hint.textContent = 'Выберите оружие для улучшения:';
+      row.appendChild(hint);
+      
+      const buttons = document.createElement('div');
+      buttons.style.cssText = 'display: flex; flex-wrap: wrap; gap: 4px;';
+      
+      for (let j = 0; j < WEAPONS.length; j++) {
+        if (WEAPONS[j].kind === 'grenade') continue;
+        
+        const btn = document.createElement('button');
+        btn.textContent = `${WEAPONS[j].name} (${WEAPONS[j].magSize}→${WEAPONS[j].magSize + tier.bonus})`;
+        btn.style.cssText = 'padding: 5px 10px; background: rgba(125,211,252,0.15); border: 1px solid #7dd3fc; color: #7dd3fc; cursor: pointer; font-size: 11px; border-radius: 3px; font-family: Unbounded, sans-serif; transition: all 0.2s;';
+        btn.addEventListener('mouseenter', () => {
+          btn.style.background = 'rgba(125,211,252,0.35)';
+          btn.style.color = '#fff';
+        });
+        btn.addEventListener('mouseleave', () => {
+          btn.style.background = 'rgba(125,211,252,0.15)';
+          btn.style.color = '#7dd3fc';
+        });
+        btn.addEventListener('click', () => {
+          if (applyUpgrade(i, j)) {
+            updateUpgradesUI();
+          }
+        });
+        buttons.appendChild(btn);
+      }
+      
+      row.appendChild(buttons);
+    } else {
+      const status = document.createElement('div');
+      status.style.cssText = 'color: #64748b; font-size: 12px;';
+      status.textContent = `Требуется еще ${tier.threshold - totalKills} убийств`;
+      row.appendChild(status);
+    }
+    
+    list.appendChild(row);
+  }
+  
+  // Кнопка сброса прогресса
+  const resetBtn = document.createElement('button');
+  resetBtn.textContent = '⚠ Сбросить весь прогресс';
+  resetBtn.style.cssText = 'margin-top: 14px; padding: 6px 14px; background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.5); color: #f87171; cursor: pointer; font-size: 11px; border-radius: 3px; font-family: Unbounded, sans-serif; width: 100%;';
+  resetBtn.addEventListener('click', () => {
+    if (confirm('Сбросить весь прогресс прокачки? Это действие нельзя отменить.')) {
+      resetProgress();
+    }
+  });
+  list.appendChild(resetBtn);
+}
 
 const GRENADE_WEAPON_INDEX = WEAPONS.findIndex((weapon) => weapon.id === "grenadeLauncher");
 const GRENADE_BOOST_TYPES = {
@@ -213,7 +357,12 @@ function executeConsoleCommand(raw) {
   }
   if (cmd.startsWith("накрутить килы ") || cmd.startsWith("kills ")) {
     const val = Number(cmd.split(" ").pop());
-    if (Number.isFinite(val)) { player.kills += Math.floor(val); setConsoleMessage("Убийств: " + player.kills); }
+    if (Number.isFinite(val)) { 
+      player.kills += Math.floor(val); 
+      totalKills += Math.floor(val); // --- НОВОЕ: Добавляем к общему счетчику ---
+      saveProgress();
+      setConsoleMessage("Убийств: " + player.kills + " (всего: " + totalKills + ")"); 
+    }
     else setConsoleMessage("Пример: накрутить килы 100");
     return;
   }
@@ -335,6 +484,9 @@ function killEnemy(enemy, cause="default") {
   state.enemies = state.enemies.filter(e=>e!==enemy);
   player.score += 125;
   player.kills += 1;
+  // --- НОВОЕ: Увеличиваем общий счетчик убийств ---
+  totalKills += 1;
+  saveProgress();
   spawnParticles(enemy.x, enemy.y, "#fb7185", 22, 1.1);
   if (Math.random() < 0.48) spawnPickup(enemy.x, enemy.y);
   maybeSpawnWeaponDrop(enemy.x, enemy.y);
@@ -774,23 +926,19 @@ function drawGrenade(s) { const bomb=assets.bomb; const drawn=drawImageSprite(bo
 function drawExplosion(s) { const alpha=clamp(1-s.explosion.age/s.explosion.life,0,1); ctx.globalAlpha=alpha*0.7; ctx.strokeStyle=s.explosion.color; ctx.lineWidth=Math.max(2,s.size*0.08); ctx.beginPath(); ctx.arc(s.x, s.y, s.size*0.4,0,TAU); ctx.stroke(); ctx.globalAlpha=1.0; }
 function drawParticle(s) { ctx.fillStyle=s.particle.color; ctx.beginPath(); ctx.arc(s.x, s.y-s.particle.z*60, Math.max(1.5,s.size*0.06),0,TAU); ctx.fill(); }
 
-// --- Функция отрисовки оружия с индивидуальным смещением для автомата ---
 function drawWeapon() {
   const w = getCurrentWeapon();
   const img = assets[w.imageKey];
   const bob = Math.sin(player.weaponBob)*10;
   const kick = player.weaponKick*26;
   
-  // Базовые координаты
   let cx = WIDTH*0.52; 
   let baseY = HEIGHT*0.76 + bob + kick;
   
-  // --- ИНДИВИДУАЛЬНОЕ СМЕЩЕНИЕ ДЛЯ АВТОМАТА ---
   if (w.id === "auto") {
-    cx += 120; // Сдвигаем правее
-    baseY += 60; // Опускаем ниже
+    cx += 120;
+    baseY += 60;
   }
-  // -------------------------------------------
 
   const dw = 430*w.viewScale, dh = 430*w.viewScale;
   const drawn = drawImageSprite(img, cx, baseY, dw, dh);
@@ -962,6 +1110,11 @@ function drawPostFx() {
     ctx.font = `600 ${subtitleSize}px Unbounded`;
     ctx.fillText("Вы погибли", WIDTH/2, HEIGHT/2 - HEIGHT * 0.12);
     
+    // --- НОВОЕ: Показываем статистику убийств на экране смерти ---
+    ctx.fillStyle = "#7dd3fc";
+    ctx.font = `600 ${Math.max(12, subtitleSize - 2)}px Unbounded`;
+    ctx.fillText(`Всего убийств за все игры: ${totalKills}`, WIDTH/2, HEIGHT/2 - HEIGHT * 0.04);
+    
     const btnWidth = 180;
     const btnHeight = 40;
     const btnX = 40;
@@ -1012,6 +1165,8 @@ canvas.addEventListener("click", (e) => {
     if (mouseX >= btn.x && mouseX <= btn.x + btn.w && mouseY >= btn.y && mouseY <= btn.y + btn.h) {
       resetGame();
       overlay.classList.remove("hidden");
+      // --- НОВОЕ: Обновляем UI прокачки при возврате в меню ---
+      updateUpgradesUI();
       if (document.pointerLockElement === canvas) {
         document.exitPointerLock();
       }
@@ -1024,7 +1179,7 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "Backquote") { e.preventDefault(); state.consoleOpen ? closeConsole() : openConsole(); return; }
   if (state.consoleOpen) return;
   keys.add(e.code);
-  if (e.code === "KeyR") { resetGame(); overlay.classList.remove("hidden"); if (document.pointerLockElement === canvas) document.exitPointerLock(); state.pointerLocked = false; }
+  if (e.code === "KeyR") { resetGame(); overlay.classList.remove("hidden"); updateUpgradesUI(); if (document.pointerLockElement === canvas) document.exitPointerLock(); state.pointerLocked = false; }
   if (e.code === "Space" && player.alive) { fireCurrentWeapon(); e.preventDefault(); }
   if (e.code.startsWith("Digit")) { const slot = Number(e.code.replace("Digit","")); if(slot>=1 && slot<=WEAPONS.length) equipWeapon(slot-1); }
 });
@@ -1062,7 +1217,14 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => { state.pointerLocked = document.pointerLockElement === canvas; });
 document.addEventListener("mousemove", (e) => { if(state.pointerLocked && player.alive) player.angle += e.movementX * 0.0025; });
 devConsoleInput.addEventListener("keydown", (e) => { if(e.key==="Escape") { e.preventDefault(); closeConsole(); return; } if(e.key==="Enter") { e.preventDefault(); executeConsoleCommand(devConsoleInput.value); devConsoleInput.select(); } });
-startButton.addEventListener("click", () => { resetGame(); overlay.classList.add("hidden"); canvas.requestPointerLock(); });
+
+// --- НОВОЕ: Применяем улучшения перед стартом игры ---
+startButton.addEventListener("click", () => { 
+  applyAllUpgrades();
+  resetGame(); 
+  overlay.classList.add("hidden"); 
+  canvas.requestPointerLock(); 
+});
 
 function resizeCanvas() {
   const ratio = 16/9;
@@ -1076,5 +1238,11 @@ function resizeCanvas() {
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
+
+// --- НОВОЕ: Инициализация прогресса при загрузке ---
+loadProgress();
+applyAllUpgrades();
+updateUpgradesUI();
+
 resetGame();
 requestAnimationFrame(loop);
