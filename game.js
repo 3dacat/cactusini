@@ -1,11 +1,12 @@
 const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d", { alpha: false }); // --- ОПТИМИЗАЦИЯ: Отключаем альфа-канал фона для скорости ---
+const ctx = canvas.getContext("2d", { alpha: false }); // Оптимизация: отключаем альфа-канал фона
 const overlay = document.getElementById("overlay");
 const startButton = document.getElementById("startButton");
 const devConsole = document.getElementById("devConsole");
 const devConsoleInput = document.getElementById("devConsoleInput");
 const devConsoleHint = document.getElementById("devConsoleHint");
 
+// Аудио эффекты
 const sfxShot = document.getElementById("sfx-shot");
 const sfxReload = document.getElementById("sfx-reload");
 
@@ -14,14 +15,14 @@ const HEIGHT = canvas.height;
 const HALF_HEIGHT = HEIGHT / 2;
 const FOV = Math.PI / 3;
 const HALF_FOV = FOV / 2;
-const RAYS = 240; // Можно уменьшить до 160 для еще большего прироста FPS
+const RAYS = 240; 
 const MAX_DEPTH = 32;
 const MOVE_SPEED = 2.8;
 const SPRINT_SPEED = 4.1;
 const ROT_SPEED = 2.6;
 const ENEMY_PROJECTILE_SPEED = 4.6;
 const TAU = Math.PI * 2;
-const MAX_PARTICLES = 150; // --- ОПТИМИЗАЦИЯ: Лимит частиц ---
+const MAX_PARTICLES = 150; // Лимит частиц для производительности
 
 const map = [
   "################",
@@ -48,6 +49,7 @@ const keys = new Set();
 const ASSET_PATHS = {
   pistol: "./1gan.png",
   auto: "./2gan.png",
+  automatt: "./automatt.png", // Новая текстура автомата
   grenadeLauncher: "./3gan.png",
   rifle: "./4gan.png",
   ak: "./5gan.png",
@@ -75,7 +77,7 @@ for (const [key, src] of Object.entries(ASSET_PATHS)) {
 
 const WEAPONS = [
   { id: "pistol", slot: 1, name: "Пистолет", imageKey: "pistol", kind: "hitscan", damage: 34, spread: 0.01, aimCone: 0.08, range: 10, cooldown: 0.4, automatic: false, color: "#cbd5e1", glow: "#f8fafc", dropScale: 0.62, viewScale: 0.62, magSize: 12, reloadTime: 1.2 },
-  { id: "auto", slot: 2, name: "Автомат", imageKey: "auto", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.78, magSize: 30, reloadTime: 1.8 },
+  { id: "auto", slot: 2, name: "Автомат", imageKey: "automatt", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.78, magSize: 20, reloadTime: 1.8 }, // Обновлено: текстура и магазин
   { id: "rifle", slot: 3, name: "Винтовка", imageKey: "rifle", kind: "hitscan", damage: 120, spread: 0.004, aimCone: 0.035, range: 16, cooldown: 0.6, automatic: false, color: "#d8b4fe", glow: "#f3e8ff", dropScale: 0.76, viewScale: 0.9, magSize: 5, reloadTime: 2.0 },
   { id: "ak", slot: 4, name: "АК", imageKey: "ak", kind: "hitscan", damage: 24, spread: 0.02, aimCone: 0.085, range: 12, cooldown: 0.11, automatic: true, color: "#f59e0b", glow: "#fde68a", dropScale: 0.8, viewScale: 0.88, magSize: 25, reloadTime: 1.5 },
   { id: "grenadeLauncher", slot: 5, name: "Гранатомёт", imageKey: "grenadeLauncher", kind: "grenade", damage: 999, splashRadius: 2.5, baseSplashRadius: 2.5, cooldown: 1.5, baseCooldown: 1.5, automatic: false, projectileSpeed: 5.2, projectileLife: 1.1, color: "#f97316", glow: "#fdba74", dropScale: 0.82, viewScale: 0.94, magSize: 1, reloadTime: 2.5 },
@@ -311,7 +313,6 @@ function maybeSpawnGrenadeBoosterDrop(x,y) {
   state.boosterDrops.push({ x, y, radius: 0.22, life: 22, pulse: Math.random()*TAU, type, color: info.color });
 }
 
-// --- ОПТИМИЗАЦИЯ: Проверка лимита частиц перед созданием ---
 function spawnParticles(x,y,color,amount,force=1) {
   if (state.particles.length >= MAX_PARTICLES) return;
   for(let i=0;i<amount;i++) {
@@ -698,11 +699,9 @@ function drawWorld() {
   }
 }
 
-// --- ОПТИМИЗАЦИЯ: Убраны тяжелые тени (shadowBlur) ---
 function drawEnemy(s) {
   const top = s.y - s.size*0.3 + Math.sin(state.elapsed*8 + s.enemy.x*2)*s.size*0.03;
   const img = assets.monster;
-  // Вместо shadowBlur используем простую обводку или просто рисуем картинку
   const drawn = drawImageSprite(img, s.x, top, s.size*0.92, s.size*0.92, s.enemy.hitFlash>0?0.92:1);
   if(!drawn) { 
     ctx.fillStyle = s.enemy.hitFlash>0?"#fff1f2":"#fb7185"; 
