@@ -6,6 +6,10 @@ const devConsole = document.getElementById("devConsole");
 const devConsoleInput = document.getElementById("devConsoleInput");
 const devConsoleHint = document.getElementById("devConsoleHint");
 
+// --- ИЗМЕНЕНИЕ: Получаем ссылки на аудио ---
+const sfxShot = document.getElementById("sfx-shot");
+const sfxReload = document.getElementById("sfx-reload");
+
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const HALF_HEIGHT = HEIGHT / 2;
@@ -69,12 +73,13 @@ for (const [key, src] of Object.entries(ASSET_PATHS)) {
   assets[key] = loadImage(src);
 }
 
+// --- ИЗМЕНЕНИЕ: Добавлены magSize (размер магазина) и reloadTime (время перезарядки) ---
 const WEAPONS = [
-  { id: "pistol", slot: 1, name: "Пистолет", imageKey: "pistol", kind: "hitscan", damage: 34, spread: 0.01, aimCone: 0.08, range: 10, cooldown: 0.4, automatic: false, color: "#cbd5e1", glow: "#f8fafc", dropScale: 0.62, viewScale: 0.62 },
-  { id: "auto", slot: 2, name: "Автомат", imageKey: "auto", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.78 },
-  { id: "rifle", slot: 3, name: "Винтовка", imageKey: "rifle", kind: "hitscan", damage: 120, spread: 0.004, aimCone: 0.035, range: 16, cooldown: 0.6, automatic: false, color: "#d8b4fe", glow: "#f3e8ff", dropScale: 0.76, viewScale: 0.9 },
-  { id: "ak", slot: 4, name: "АК", imageKey: "ak", kind: "hitscan", damage: 24, spread: 0.02, aimCone: 0.085, range: 12, cooldown: 0.11, automatic: true, color: "#f59e0b", glow: "#fde68a", dropScale: 0.8, viewScale: 0.88 },
-  { id: "grenadeLauncher", slot: 5, name: "Гранатомёт", imageKey: "grenadeLauncher", kind: "grenade", damage: 999, splashRadius: 2.5, baseSplashRadius: 2.5, cooldown: 1.5, baseCooldown: 1.5, automatic: false, projectileSpeed: 5.2, projectileLife: 1.1, color: "#f97316", glow: "#fdba74", dropScale: 0.82, viewScale: 0.94 },
+  { id: "pistol", slot: 1, name: "Пистолет", imageKey: "pistol", kind: "hitscan", damage: 34, spread: 0.01, aimCone: 0.08, range: 10, cooldown: 0.4, automatic: false, color: "#cbd5e1", glow: "#f8fafc", dropScale: 0.62, viewScale: 0.62, magSize: 12, reloadTime: 1.2 },
+  { id: "auto", slot: 2, name: "Автомат", imageKey: "auto", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.78, magSize: 30, reloadTime: 1.8 },
+  { id: "rifle", slot: 3, name: "Винтовка", imageKey: "rifle", kind: "hitscan", damage: 120, spread: 0.004, aimCone: 0.035, range: 16, cooldown: 0.6, automatic: false, color: "#d8b4fe", glow: "#f3e8ff", dropScale: 0.76, viewScale: 0.9, magSize: 5, reloadTime: 2.0 },
+  { id: "ak", slot: 4, name: "АК", imageKey: "ak", kind: "hitscan", damage: 24, spread: 0.02, aimCone: 0.085, range: 12, cooldown: 0.11, automatic: true, color: "#f59e0b", glow: "#fde68a", dropScale: 0.8, viewScale: 0.88, magSize: 25, reloadTime: 1.5 },
+  { id: "grenadeLauncher", slot: 5, name: "Гранатомёт", imageKey: "grenadeLauncher", kind: "grenade", damage: 999, splashRadius: 2.5, baseSplashRadius: 2.5, cooldown: 1.5, baseCooldown: 1.5, automatic: false, projectileSpeed: 5.2, projectileLife: 1.1, color: "#f97316", glow: "#fdba74", dropScale: 0.82, viewScale: 0.94, magSize: 1, reloadTime: 2.5 },
 ];
 
 const GRENADE_WEAPON_INDEX = WEAPONS.findIndex((weapon) => weapon.id === "grenadeLauncher");
@@ -88,6 +93,9 @@ const player = {
   weaponBob: 0, hurtTimer: 0, weaponKick: 0, reload: 0, alive: true,
   weaponIndex: 0, unlockedWeapons: [0], godMode: false,
   grenadeBoosts: { reload: 0, radius: 0 }, radius: 0.2,
+  // --- ИЗМЕНЕНИЕ: Текущие патроны в магазине ---
+  currentAmmo: 12, 
+  isReloading: false,
 };
 
 const state = {
@@ -115,6 +123,10 @@ function resetGame() {
   player.weaponKick = 0; player.reload = 0; player.alive = true; player.weaponIndex = 0;
   player.unlockedWeapons = [0]; player.godMode = false;
   player.grenadeBoosts = { reload: 0, radius: 0 };
+  // --- ИЗМЕНЕНИЕ: Сброс патронов ---
+  player.currentAmmo = WEAPONS[0].magSize;
+  player.isReloading = false;
+  
   state.enemies = []; state.enemyProjectiles = []; state.particles = [];
   state.pickups = []; state.weaponDrops = []; state.boosterDrops = [];
   state.grenades = []; state.explosions = []; state.spawnTimer = 2;
@@ -146,6 +158,9 @@ function unlockWeapon(index) {
   if (!player.unlockedWeapons.includes(index)) player.unlockedWeapons.push(index);
   player.unlockedWeapons.sort((a,b)=>a-b);
   player.weaponIndex = index;
+  // --- ИЗМЕНЕНИЕ: При получении нового оружия заполняем магазин ---
+  player.currentAmmo = WEAPONS[index].magSize;
+  player.isReloading = false;
   return true;
 }
 
@@ -362,17 +377,72 @@ function fireGrenadeLauncher(weapon) {
   });
 }
 
+// --- ИЗМЕНЕНИЕ: Обновленная функция стрельбы ---
 function fireCurrentWeapon() {
-  if (!player.alive || player.reload>0) return;
+  if (!player.alive || player.reload > 0 || player.isReloading) return;
+  
   const weapon = getCurrentWeapon();
+  
+  // Проверка патронов (кроме гранатомета, если хотите, чтобы он тоже тратил патроны, уберите условие)
+  if (weapon.kind !== "grenade" && player.currentAmmo <= 0) {
+    // Можно добавить звук "щелчка" или сообщение "Нет патронов"
+    return;
+  }
+
+  // Расход патрона
+  if (weapon.kind !== "grenade") {
+    player.currentAmmo--;
+  }
+
+  // --- ИЗМЕНЕНИЕ: Воспроизведение звука выстрела ---
+  if (sfxShot) {
+    sfxShot.currentTime = 0;
+    sfxShot.play().catch(e => console.log("Audio play failed:", e));
+  }
+
   player.reload = weapon.kind==="grenade" ? getGrenadeStats().cooldown : weapon.cooldown;
   player.weaponKick = 1;
   state.flash = 1;
+  
   if (weapon.kind==="grenade") fireGrenadeLauncher(weapon);
   else fireHitscanWeapon(weapon);
 }
 
-function equipWeapon(idx) { if (player.unlockedWeapons.includes(idx)) player.weaponIndex = idx; }
+// --- ИЗМЕНЕНИЕ: Функция перезарядки ---
+function startReload() {
+  if (!player.alive || player.isReloading || player.reload > 0) return;
+  
+  const weapon = getCurrentWeapon();
+  // Гранатомет и оружие с полным магазином не перезаряжаем
+  if (weapon.kind === "grenade" || player.currentAmmo >= weapon.magSize) return;
+
+  player.isReloading = true;
+  player.reload = weapon.reloadTime;
+  
+  // --- ИЗМЕНЕНИЕ: Воспроизведение звука перезарядки ---
+  if (sfxReload) {
+    sfxReload.currentTime = 0;
+    sfxReload.play().catch(e => console.log("Audio play failed:", e));
+  }
+}
+
+function equipWeapon(idx) { 
+  if (player.unlockedWeapons.includes(idx)) {
+    player.weaponIndex = idx;
+    // При смене оружия сбрасываем перезарядку и ставим патроны текущего оружия
+    player.isReloading = false;
+    // Если хотим, чтобы при смене оружия патроны сохранялись, нужно хранить массив ammo для каждого слота.
+    // Пока просто ставим полный магазин для простоты, или можно оставить как есть.
+    // Для реализма лучше хранить player.ammoPool[idx].
+    // Сейчас сделаем так: если переключаемся, берем текущее значение из player.currentAmmo, 
+    // но если это новое оружие, то magSize.
+    // Для простоты пока оставим player.currentAmmo общим, но при смене оружия лучше бы его сохранять.
+    // Давайте сделаем простое решение: при смене оружия просто обновляем лимит, а текущие патроны остаются (если они не больше лимита).
+    if (player.currentAmmo > weapon.magSize) {
+        player.currentAmmo = weapon.magSize;
+    }
+  } 
+}
 
 function updatePlayer(dt) {
   let moveX=0,moveY=0;
@@ -394,7 +464,17 @@ function updatePlayer(dt) {
     if (!collidesWithWall(player.x, ny, player.radius)) player.y = ny;
     player.weaponBob += dt * (speed>MOVE_SPEED ? 12 : 9);
   }
-  if (player.reload>0) player.reload -= dt;
+  
+  // --- ИЗМЕНЕНИЕ: Логика завершения перезарядки ---
+  if (player.reload > 0) {
+    player.reload -= dt;
+    if (player.reload <= 0 && player.isReloading) {
+      player.isReloading = false;
+      const weapon = getCurrentWeapon();
+      player.currentAmmo = weapon.magSize; // Бесконечные магазины
+    }
+  }
+  
   player.weaponKick = Math.max(0, player.weaponKick - dt*9);
   player.hurtTimer = Math.max(0, player.hurtTimer - dt*2.5);
   state.minimapPulse += dt;
@@ -733,6 +813,7 @@ function drawWeapon() {
   if(state.flash>0) { ctx.fillStyle = `rgba(255,241,194,${state.flash*0.75})`; ctx.beginPath(); ctx.moveTo(WIDTH*0.516,HEIGHT*0.43); ctx.lineTo(WIDTH*0.475,HEIGHT*0.36); ctx.lineTo(WIDTH*0.516,HEIGHT*0.3); ctx.lineTo(WIDTH*0.557,HEIGHT*0.36); ctx.closePath(); ctx.fill(); }
 }
 
+// --- ИЗМЕНЕНИЕ: Обновленный HUD для отображения патронов ---
 function drawHud() {
   const w = getCurrentWeapon();
   const aliveCount = state.enemies.filter(e=>e.hp>0).length;
@@ -747,10 +828,25 @@ function drawHud() {
   ctx.fillStyle = "rgba(8,15,30,0.74)"; ctx.fillRect(26, HEIGHT-50, 250, 18);
   ctx.fillStyle = "#22c55e"; ctx.fillRect(26, HEIGHT-50, 250*(player.hp/100), 18);
   ctx.strokeStyle = "rgba(226,232,240,0.16)"; ctx.strokeRect(26, HEIGHT-50, 250, 18);
-  ctx.fillStyle = w.color; ctx.font = "700 18px Unbounded"; ctx.fillText(`${w.slot}. ${w.name}`, 28, HEIGHT-78);
+  
+  // --- ИЗМЕНЕНИЕ: Отображение названия оружия и патронов ---
+  ctx.fillStyle = w.color; ctx.font = "700 18px Unbounded"; 
+  let weaponInfo = `${w.slot}. ${w.name}`;
+  if (w.kind !== "grenade") {
+      weaponInfo += ` [${player.currentAmmo}/${w.magSize}]`;
+  }
+  ctx.fillText(weaponInfo, 28, HEIGHT-78);
+  
+  // Индикатор перезарядки
+  if (player.isReloading) {
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "600 14px Unbounded";
+      ctx.fillText("ПЕРЕЗАРЯДКА...", 28, HEIGHT-100);
+  }
+
   ctx.fillStyle = "#e2ecff"; ctx.font = "600 14px Unbounded"; ctx.fillText(`ХП ${Math.ceil(player.hp)}/100`, 30, HEIGHT-58);
   ctx.textAlign = "right"; ctx.fillStyle = "rgba(226,236,255,0.9)"; ctx.font = "600 14px Unbounded";
-  ctx.fillText("WASD движение | Мышь прицел | Клик выстрел | Shift бег", WIDTH-28, 40);
+  ctx.fillText("WASD движение | Мышь прицел | Клик выстрел | Shift бег | ПКМ перезарядка", WIDTH-28, 40);
   ctx.textAlign = "left";
   const panelX = WIDTH-290, panelY = HEIGHT-174;
   for(let i=0;i<WEAPONS.length;i++) {
@@ -786,7 +882,7 @@ function drawHud() {
 function drawCrosshair() {
   const w = getCurrentWeapon();
   const cx = WIDTH/2, cy = HEIGHT/2;
-  ctx.strokeStyle = player.reload>0 ? "#fca5a5" : "#f8fafc";
+  ctx.strokeStyle = player.reload>0 || player.isReloading ? "#fca5a5" : "#f8fafc";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx-15,cy); ctx.lineTo(cx-5,cy);
@@ -945,6 +1041,8 @@ document.addEventListener("keydown", (e) => {
   if (e.code.startsWith("Digit")) { const slot = Number(e.code.replace("Digit","")); if(slot>=1 && slot<=WEAPONS.length) equipWeapon(slot-1); }
 });
 document.addEventListener("keyup", (e) => { if(!state.consoleOpen) keys.delete(e.code); });
+
+// --- ИЗМЕНЕНИЕ: Обработка мыши (ЛКМ и ПКМ) ---
 canvas.addEventListener("mousedown", (e) => {
   // Проверяем, не кликнули ли по кнопке в меню смерти
   if (!player.alive && window.deathMenuButton) {
@@ -958,12 +1056,27 @@ canvas.addEventListener("mousedown", (e) => {
       return; // Не стреляем, обработаем в click
     }
   }
-  state.mouseDown = true;
-  if(!state.pointerLocked && player.alive) canvas.requestPointerLock();
-  if(player.alive) fireCurrentWeapon();
+
+  // ЛКМ (button 0) - Стрельба
+  if (e.button === 0) {
+    state.mouseDown = true;
+    if(!state.pointerLocked && player.alive) canvas.requestPointerLock();
+    if(player.alive) fireCurrentWeapon();
+  }
+  
+  // ПКМ (button 2) - Перезарядка
+  if (e.button === 2) {
+    e.preventDefault(); // Предотвращаем появление контекстного меню
+    if(player.alive) startReload();
+  }
 });
+
 document.addEventListener("mouseup", () => { state.mouseDown = false; });
 canvas.addEventListener("click", () => { if(!state.pointerLocked && player.alive) canvas.requestPointerLock(); });
+
+// Блокируем контекстное меню браузера при игре
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
 document.addEventListener("pointerlockchange", () => { state.pointerLocked = document.pointerLockElement === canvas; });
 document.addEventListener("mousemove", (e) => { if(state.pointerLocked && player.alive) player.angle += e.movementX * 0.0025; });
 devConsoleInput.addEventListener("keydown", (e) => { if(e.key==="Escape") { e.preventDefault(); closeConsole(); return; } if(e.key==="Enter") { e.preventDefault(); executeConsoleCommand(devConsoleInput.value); devConsoleInput.select(); } });
