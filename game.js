@@ -772,12 +772,24 @@ function drawGrenade(s) { const bomb=assets.bomb; const drawn=drawImageSprite(bo
 function drawExplosion(s) { const alpha=clamp(1-s.explosion.age/s.explosion.life,0,1); ctx.globalAlpha=alpha*0.7; ctx.strokeStyle=s.explosion.color; ctx.lineWidth=Math.max(2,s.size*0.08); ctx.beginPath(); ctx.arc(s.x, s.y, s.size*0.4,0,TAU); ctx.stroke(); ctx.globalAlpha=1.0; }
 function drawParticle(s) { ctx.fillStyle=s.particle.color; ctx.beginPath(); ctx.arc(s.x, s.y-s.particle.z*60, Math.max(1.5,s.size*0.06),0,TAU); ctx.fill(); }
 
+// --- ИЗМЕНЕНИЕ: Функция отрисовки оружия с индивидуальным смещением для автомата ---
 function drawWeapon() {
   const w = getCurrentWeapon();
   const img = assets[w.imageKey];
   const bob = Math.sin(player.weaponBob)*10;
   const kick = player.weaponKick*26;
-  const cx = WIDTH*0.52, baseY = HEIGHT*0.76 + bob + kick;
+  
+  // Базовые координаты
+  let cx = WIDTH*0.52; 
+  let baseY = HEIGHT*0.76 + bob + kick;
+  
+  // --- ИНДИВИДУАЛЬНОЕ СМЕЩЕНИЕ ДЛЯ АВТОМАТА ---
+  if (w.id === "auto") {
+    cx += 120; // Сдвигаем правее
+    baseY += 60; // Опускаем ниже
+  }
+  // -------------------------------------------
+
   const dw = 430*w.viewScale, dh = 430*w.viewScale;
   const drawn = drawImageSprite(img, cx, baseY, dw, dh);
   if(!drawn) {
