@@ -49,7 +49,7 @@ const keys = new Set();
 const ASSET_PATHS = {
   pistol: "./1gan.png",
   auto: "./2gan.png",
-  automatt: "./automatt.png", // Новая текстура автомата
+  autos: "./autos.png", // Новая текстура автомата
   grenadeLauncher: "./3gan.png",
   rifle: "./4gan.png",
   ak: "./5gan.png",
@@ -77,7 +77,7 @@ for (const [key, src] of Object.entries(ASSET_PATHS)) {
 
 const WEAPONS = [
   { id: "pistol", slot: 1, name: "Пистолет", imageKey: "pistol", kind: "hitscan", damage: 34, spread: 0.01, aimCone: 0.08, range: 10, cooldown: 0.4, automatic: false, color: "#cbd5e1", glow: "#f8fafc", dropScale: 0.62, viewScale: 0.62, magSize: 12, reloadTime: 1.2 },
-  { id: "auto", slot: 2, name: "Автомат", imageKey: "automatt", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.78, magSize: 20, reloadTime: 1.8 }, // Обновлено: текстура и магазин
+  { id: "auto", slot: 2, name: "Автомат", imageKey: "autos", kind: "hitscan", damage: 13, spread: 0.03, aimCone: 0.1, range: 9.5, cooldown: 0.08, automatic: true, color: "#60a5fa", glow: "#bfdbfe", dropScale: 0.74, viewScale: 0.95, magSize: 20, reloadTime: 1.8 }, // Обновлено: текстура autos.png и увеличен viewScale
   { id: "rifle", slot: 3, name: "Винтовка", imageKey: "rifle", kind: "hitscan", damage: 120, spread: 0.004, aimCone: 0.035, range: 16, cooldown: 0.6, automatic: false, color: "#d8b4fe", glow: "#f3e8ff", dropScale: 0.76, viewScale: 0.9, magSize: 5, reloadTime: 2.0 },
   { id: "ak", slot: 4, name: "АК", imageKey: "ak", kind: "hitscan", damage: 24, spread: 0.02, aimCone: 0.085, range: 12, cooldown: 0.11, automatic: true, color: "#f59e0b", glow: "#fde68a", dropScale: 0.8, viewScale: 0.88, magSize: 25, reloadTime: 1.5 },
   { id: "grenadeLauncher", slot: 5, name: "Гранатомёт", imageKey: "grenadeLauncher", kind: "grenade", damage: 999, splashRadius: 2.5, baseSplashRadius: 2.5, cooldown: 1.5, baseCooldown: 1.5, automatic: false, projectileSpeed: 5.2, projectileLife: 1.1, color: "#f97316", glow: "#fdba74", dropScale: 0.82, viewScale: 0.94, magSize: 1, reloadTime: 2.5 },
