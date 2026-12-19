@@ -11,6 +11,10 @@
   <div class="shell">
     <canvas id="game" width="960" height="540" aria-label="Neon Revenant 3D шутер"></canvas>
 
+    <!-- Аудио эффекты: убедитесь, что файлы shot.mp3 и perezaradka.mp3 лежат рядом с этим файлом -->
+    <audio id="sfx-shot" src="shot.mp3" preload="auto"></audio>
+    <audio id="sfx-reload" src="perezaradka.mp3" preload="auto"></audio>
+
     <div class="dev-console hidden" id="devConsole">
       <div class="dev-console__label">Консоль</div>
       <input
@@ -35,7 +39,8 @@
         <div class="controls">
           <span>WASD движение</span>
           <span>Мышь осмотр</span>
-          <span>Клик выстрел</span>
+          <span>ЛКМ выстрел</span>
+          <span>ПКМ перезарядка</span>
           <span>Shift бег</span>
           <span>R перезапуск</span>
         </div>
